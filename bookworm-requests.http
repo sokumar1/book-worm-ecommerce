@@ -1,0 +1,220 @@
+### Book Worm API requests (VS Code "REST Client" extension or IntelliJ HTTP client)
+### 1) Run "Register" (or "Login"), copy the accessToken into @token below, then fire the rest.
+
+@host = http://localhost:8080
+@token = PASTE_ACCESS_TOKEN_HERE
+
+############################ AUTH (public) ############################
+
+### Register  -> 201
+POST {{host}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Ada Reader",
+  "email": "ada@example.com",
+  "password": "s3cret-pass"
+}
+
+### Login  -> 200
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "ada@example.com",
+  "password": "s3cret-pass"
+}
+
+### Current user  -> 200
+GET {{host}}/api/v1/auth/me
+Authorization: Bearer {{token}}
+
+############################ CATALOG (public) ############################
+
+### Categories
+GET {{host}}/api/v1/categories
+
+### Search: keyword + category + language + format + price range + sort + paging
+GET {{host}}/api/v1/books?q=orbital&category=science-fiction&language=English&format=HARDCOVER&minPrice=10&maxPrice=30&sort=PRICE_ASC&page=0&size=10
+
+### Search: sort by rating (RELEVANCE | PRICE_ASC | PRICE_DESC | RATING | NEWEST)
+GET {{host}}/api/v1/books?sort=RATING
+
+### Search: only e-books
+GET {{host}}/api/v1/books?format=EBOOK
+
+### Search: by author name
+GET {{host}}/api/v1/books?q=marlowe
+
+### Search: invalid price range  -> 400 INVALID_PRICE_RANGE
+GET {{host}}/api/v1/books?minPrice=30&maxPrice=10
+
+### Book detail
+GET {{host}}/api/v1/books/2
+
+### Related books
+GET {{host}}/api/v1/books/2/related?limit=5
+
+### Reviews of a book
+GET {{host}}/api/v1/books/2/reviews?page=0&size=10
+
+### Add a review (auth)  -> 201, second time -> 409 REVIEW_ALREADY_EXISTS
+POST {{host}}/api/v1/books/2/reviews
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "rating": 5,
+  "comment": "Gripping from page one."
+}
+
+############################ HOME FEEDS ############################
+
+### Recommended for You (auth)
+GET {{host}}/api/v1/home/recommended?limit=5
+Authorization: Bearer {{token}}
+
+### Bestsellers this month (public)
+GET {{host}}/api/v1/home/bestsellers?limit=5
+
+### New launches (public)
+GET {{host}}/api/v1/home/new-launches?limit=5
+
+############################ CART (auth) ############################
+
+### Add book 2 x2  -> 201 (note items[0].id for the calls below)
+POST {{host}}/api/v1/cart/items
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "bookId": 2,
+  "quantity": 2
+}
+
+### Add book 4 x1
+POST {{host}}/api/v1/cart/items
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "bookId": 4,
+  "quantity": 1
+}
+
+### View cart
+GET {{host}}/api/v1/cart
+Authorization: Bearer {{token}}
+
+### View cart with coupon preview (WELCOME10 = 10%, BOOKWORM20 = 20%)
+GET {{host}}/api/v1/cart?couponCode=WELCOME10&pointsToRedeem=0
+Authorization: Bearer {{token}}
+
+### Update line quantity (replace 1 with a real item id)
+PUT {{host}}/api/v1/cart/items/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "quantity": 3
+}
+
+### Remove a line (replace 1 with a real item id)
+DELETE {{host}}/api/v1/cart/items/1
+Authorization: Bearer {{token}}
+
+### Clear cart  -> 204
+DELETE {{host}}/api/v1/cart
+Authorization: Bearer {{token}}
+
+############################ ORDERS (auth) ############################
+
+### Checkout: cart -> PENDING order  -> 201 (note the order "id")
+POST {{host}}/api/v1/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "shippingAddress": {
+    "fullName": "Ada Reader",
+    "line1": "1 Main St",
+    "line2": "Apt 4",
+    "city": "Pune",
+    "state": "MH",
+    "postalCode": "411001",
+    "country": "IN",
+    "phone": "+911234567890"
+  },
+  "couponCode": "WELCOME10",
+  "pointsToRedeem": 0
+}
+
+### List orders (optional ?status=PENDING|CONFIRMED|SHIPPED|DELIVERED|CANCELLED)
+GET {{host}}/api/v1/orders?page=0&size=10
+Authorization: Bearer {{token}}
+
+### Order detail / status tracking (replace 1 with your order id)
+GET {{host}}/api/v1/orders/1
+Authorization: Bearer {{token}}
+
+### Cancel (allowed only PENDING/CONFIRMED and within 48h)  -> 200
+POST {{host}}/api/v1/orders/1/cancel
+Authorization: Bearer {{token}}
+
+### Buy In Again: copy a previous order's items into the cart  -> 200
+POST {{host}}/api/v1/orders/1/buy-again
+Authorization: Bearer {{token}}
+
+############################ PAYMENTS (auth) ############################
+
+### Pay with credit card  -> 201, order becomes CONFIRMED
+### (card numbers ending in 0000 are declined -> 402 PAYMENT_DECLINED)
+POST {{host}}/api/v1/orders/1/payments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "method": "CREDIT_CARD",
+  "cardNumber": "4111111111111111",
+  "cardHolderName": "Ada Reader"
+}
+
+### Pay with debit card
+POST {{host}}/api/v1/orders/1/payments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "method": "DEBIT_CARD",
+  "cardNumber": "5500005555555559",
+  "cardHolderName": "Ada Reader"
+}
+
+### Pay with UPI (ids starting with fail@ are declined)
+POST {{host}}/api/v1/orders/1/payments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "method": "UPI",
+  "upiId": "reader@bank"
+}
+
+### Pay with wallet (walletId EMPTY is declined)
+POST {{host}}/api/v1/orders/1/payments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "method": "WALLET",
+  "walletId": "W-1001"
+}
+
+### Payment attempts for an order
+GET {{host}}/api/v1/orders/1/payments
+Authorization: Bearer {{token}}
+
+############################ DOCS ############################
+
+### OpenAPI JSON (Swagger UI: http://localhost:8080/swagger-ui.html)
+GET {{host}}/v3/api-docs
